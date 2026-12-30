@@ -8,6 +8,7 @@
 
 #include "ihc_protocol.h"
 #include "ihc_modtager.h"
+#include "optagelser.h"
 #include "ihc_sender.h"
 #include "../helpers/ihc_test_helpers.h"
 
@@ -291,6 +292,30 @@ void test_modtager_16bit_uden_paritet() {
   TEST_ASSERT_EQUAL_HEX16(0x0000, rx->state(0));
 }
 
+// Afspiller logic analyzer-optagelserne af et rigtigt inputmodul (1 sekund hver).
+template <size_t N>
+std::unique_ptr<Modtager> afspil(const uint16_t (&opt)[N][2]) {
+  auto rx = std::make_unique<Modtager>();
+  Wave w;
+  for (size_t i = 0; i < N; ++i) w.add(opt[i][0], static_cast<uint8_t>(opt[i][1]));
+  feed(*rx, {w});
+  return rx;
+}
+
+void test_modtager_rigtig_optagelse() {
+  auto ingen = afspil(optagelse::kIngenAktiv);
+  TEST_ASSERT_TRUE(ingen->online(0));
+  TEST_ASSERT_EQUAL_HEX16(0x0000, ingen->state(0));
+  TEST_ASSERT_TRUE(ingen->stats(0).frames_16bit >= 60);  // ca. 66 frames pr. sekund
+  TEST_ASSERT_TRUE(ingen->stats(0).framing_errors <= 1);  // højst den afskårne frame i starten
+
+  auto en = afspil(optagelse::kIndgang1Aktiv);
+  TEST_ASSERT_TRUE(en->online(0));
+  TEST_ASSERT_EQUAL_HEX16(0x0001, en->state(0));  // indgang 1 aktiv
+  TEST_ASSERT_TRUE(en->stats(0).frames_16bit >= 60);
+  TEST_ASSERT_TRUE(en->stats(0).framing_errors <= 1);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parity);
@@ -308,5 +333,6 @@ int main() {
   RUN_TEST(test_modtager_inverted_input);
   RUN_TEST(test_modtager_lines_are_independent);
   RUN_TEST(test_modtager_16bit_uden_paritet);
+  RUN_TEST(test_modtager_rigtig_optagelse);
   return UNITY_END();
 }

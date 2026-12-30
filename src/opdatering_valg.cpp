@@ -41,7 +41,8 @@ bool vaelg_release(const char *json, size_t len, const char *repo, bool testvers
     if (test && !testversioner) continue;
     std::string version = tekst(r, "tag_name");
     if (!version.empty() && (version[0] == 'v' || version[0] == 'V')) version.erase(0, 1);
-    if (version.empty()) continue;
+    // Kun tags som v2.0.0 eller v2.0.0-beta.3; andre springes over.
+    if (version.empty() || version[0] < '0' || version[0] > '9') continue;
 
     const cJSON *fil = nullptr;
     const cJSON *a;

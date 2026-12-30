@@ -104,7 +104,7 @@ Web-installeren og firmwarefilerne laves automatisk af GitHub Actions, når der 
 
 1. Sørg for, at ændringerne er flettet ind i `main`.
 2. På GitHub: **Releases → Draft a new release**.
-3. Under **Choose a tag** skriv et nyt versionsnummer med `v` foran, f.eks. `v2.0.0`, og vælg **Create new tag on publish**. Target: `main`.
+3. Under **Choose a tag** skriv et nyt versionsnummer med `v` foran, f.eks. `v2.0.0`, og vælg **Create new tag on publish**. Target: `main`. Skriv tagget præcis som `v` + tre tal adskilt af punktum, uden punktum efter `v`. Testversioner får `-beta.` + et nummer, f.eks. `v2.0.0-beta.3`. Andre tags afvises af GitHub Actions.
 4. Tryk **Publish release**.
 
 En version med bindestreg, f.eks. `v2.0.0-beta.1`, markeres som testversion (pre-release) og tilbydes kun enheder, hvor **Vis også testversioner** er slået til. Til test før koden er flettet ind i `main` kan **Target** sættes til arbejdsgrenen.
