@@ -82,8 +82,15 @@ Målt med logic analyzer på et rigtigt inputmodul:
   aktiv) eller 2 tick (indgang ikke aktiv), og resten af bitten lav.
 - Bit 1 sendes først og er indgang 1.
 
-Uden paritetsbit beskytter firmwaren sig ved at kræve to ens frames i træk,
-før en ny tilstand godtages.
+Uden paritetsbit beskytter firmwaren sig på to måder:
+
+- Et modul tæller først som tilsluttet efter 10 gyldige frames i træk
+  (ca. 0,15 s). Støj på et ubenyttet ben kan af og til ligne en enkelt frame,
+  men aldrig ti i træk, så støj slår ikke et modul til.
+- En ny tilstand godtages først, når to frames i træk er ens.
+
+Input-benene har intern pull-down, så et ben, der ikke er forbundet, ligger
+stabilt lavt. Ubenyttede B-ben på 74LVC245 skal stadig forbindes til GND.
 
 ## Det skal meldes tilbage
 

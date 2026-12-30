@@ -211,7 +211,7 @@ static double simulate_press(double press_ms, double module_phase_us, double sca
 static LatencyResult run_latency(double scale) {
   LatencyResult r;
   std::mt19937 rng(42);
-  std::uniform_real_distribution<double> press(150.0, 170.0);  // efter at modulet er online
+  std::uniform_real_distribution<double> press(300.0, 320.0);  // efter at modulet er online (10 frames)
   std::uniform_real_distribution<double> phase(0.0, 19000.0);
   for (int i = 0; i < 300; ++i) {
     const double ms = simulate_press(press(rng), phase(rng), scale);

@@ -48,6 +48,7 @@ IHC_IRAM void Modtager::end_of_high(Line &l, uint16_t run) {
   } else if (!(run >= kOffMinSamples && run <= kOffMaxSamples)) {
     bump(l.framing_errors);
     l.in_frame = false;
+    l.streak = 0;
     return;
   }
 
@@ -61,6 +62,7 @@ IHC_IRAM void Modtager::end_of_low(Line &l, uint16_t run) {
   if (l.in_frame && (run < kBitLowMinSamples || run > kBitLowMaxSamples)) {
     bump(l.framing_errors);
     l.in_frame = false;
+    l.streak = 0;
   }
 }
 
@@ -81,6 +83,7 @@ IHC_IRAM void Modtager::finish_frame(Line &l, bool med_paritet) {
     else if (mode == ParityMode::kIgnore) accept = true;
     if (!accept) {
       bump(l.parity_errors);
+      l.streak = 0;
       return;
     }
   } else {
@@ -93,8 +96,11 @@ IHC_IRAM void Modtager::finish_frame(Line &l, bool med_paritet) {
   const uint32_t now = now_.load(std::memory_order_relaxed);
   const bool fresh =
       !l.have_last || (now - l.last_valid.load(std::memory_order_relaxed)) > kOfflineAfterSamples;
-  if (fresh) {
-    // Første frame efter opstart eller udfald: vent på bekræftelse.
+  const uint32_t gap = now - l.last_valid.load(std::memory_order_relaxed);
+  if (!l.have_last || gap > kStreakGapSamples) l.streak = 0;
+  if (l.streak < kOnlineFrames) ++l.streak;
+  if (fresh || l.streak < kOnlineFrames) {
+    // Første frames efter opstart eller udfald: vent på bekræftelse.
     l.stable.store(0, std::memory_order_relaxed);
   } else if (data == l.last_data) {
     const uint32_t prev = l.stable.load(std::memory_order_relaxed);

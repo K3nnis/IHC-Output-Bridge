@@ -47,14 +47,15 @@ static void init_ihc_pins() {
   ESP_ERROR_CHECK(gpio_config(&out_cfg));
   for (gpio_num_t pin : board::kOutputPins) gpio_set_level(pin, 0);
 
-  // 74LVC245 driver input-linjerne aktivt, så der bruges ingen intern pull.
+  // 74LVC245 driver input-linjerne aktivt. Den interne pull-down holder et
+  // ben, der ikke er forbundet, stabilt lavt, så det ikke opfanger støj.
   uint64_t in_mask = 0;
   for (gpio_num_t pin : board::kInputPins) in_mask |= 1ULL << pin;
   gpio_config_t in_cfg = {
       .pin_bit_mask = in_mask,
       .mode = GPIO_MODE_INPUT,
       .pull_up_en = GPIO_PULLUP_DISABLE,
-      .pull_down_en = GPIO_PULLDOWN_DISABLE,
+      .pull_down_en = GPIO_PULLDOWN_ENABLE,
       .intr_type = GPIO_INTR_DISABLE,
   };
   ESP_ERROR_CHECK(gpio_config(&in_cfg));

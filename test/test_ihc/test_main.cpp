@@ -89,7 +89,7 @@ void test_loopback_all_lines() {
   auto rx = std::make_unique<Modtager>();
   const uint16_t values[8] = {0x0000, 0xFFFF, 0x8001, 0x1234, 0xABCD, 0x00FF, 0xFF00, 0x5555};
   for (uint32_t i = 0; i < 8; ++i) tx->set_line_data(i, values[i]);
-  loopback(*tx, *rx, kFrameTicks * 3);
+  loopback(*tx, *rx, kFrameTicks * (kOnlineFrames + 2));
   for (uint32_t i = 0; i < 8; ++i) {
     TEST_ASSERT_TRUE_MESSAGE(rx->online(i), "linje skal være online");
     TEST_ASSERT_EQUAL_HEX16(values[i], rx->state(i));
@@ -98,12 +98,13 @@ void test_loopback_all_lines() {
 }
 
 void test_modtager_needs_two_equal_frames() {
+  // Et modul er først online efter kOnlineFrames gyldige frames i træk.
   auto rx = std::make_unique<Modtager>();
   Wave w;
-  w.add_frame(0x0042);
+  for (uint32_t i = 0; i + 1 < kOnlineFrames; ++i) w.add_frame(0x0042);
   w.add(1000, 0);
   feed(*rx, {w});
-  TEST_ASSERT_EQUAL_UINT32(1, rx->stats(0).frames_ok);
+  TEST_ASSERT_EQUAL_UINT32(kOnlineFrames - 1, rx->stats(0).frames_ok);
   TEST_ASSERT_FALSE(rx->online(0));
 
   Wave w2;
@@ -132,7 +133,7 @@ void test_modtager_timing_tolerance() {
       auto rx = std::make_unique<Modtager>();
       const uint16_t data = static_cast<uint16_t>(rng());
       Wave w;
-      for (int i = 0; i < 3; ++i) w.add_frame(data, scale);
+      for (uint32_t i = 0; i < kOnlineFrames + 1; ++i) w.add_frame(data, scale);
       w.add(1000, 0);
       feed(*rx, {w}, rng() % (kSampleUs * 1000));
       TEST_ASSERT_TRUE_MESSAGE(rx->online(0), "frame skal accepteres inden for tolerancen");
@@ -163,10 +164,10 @@ void test_modtager_parity_detection() {
   // Auto: modulet bruger 8-bit-reglen -> accepteres, og statistikken viser det.
   auto rx = std::make_unique<Modtager>();
   Wave w;
-  for (int i = 0; i < 3; ++i) w.add_frame_parity(data, p8);
+  for (uint32_t i = 0; i < kOnlineFrames + 1; ++i) w.add_frame_parity(data, p8);
   feed(*rx, {w});
   TEST_ASSERT_TRUE(rx->online(0));
-  TEST_ASSERT_EQUAL_UINT32(3, rx->stats(0).parity8_match);
+  TEST_ASSERT_EQUAL_UINT32(kOnlineFrames + 1, rx->stats(0).parity8_match);
   TEST_ASSERT_EQUAL_UINT32(0, rx->stats(0).parity16_match);
 
   // Låst til 16-bit-reglen -> samme frames afvises.
@@ -174,7 +175,7 @@ void test_modtager_parity_detection() {
   rx16->set_parity_mode(ParityMode::kAll16);
   feed(*rx16, {w});
   TEST_ASSERT_FALSE(rx16->online(0));
-  TEST_ASSERT_EQUAL_UINT32(3, rx16->stats(0).parity_errors);
+  TEST_ASSERT_EQUAL_UINT32(kOnlineFrames + 1, rx16->stats(0).parity_errors);
 
   // Forkert paritet efter begge regler -> afvises også i Auto.
   auto rxa = std::make_unique<Modtager>();
@@ -189,8 +190,7 @@ void test_modtager_parity_detection() {
 void test_modtager_glitch_drops_only_that_frame() {
   auto rx = std::make_unique<Modtager>();
   Wave good;
-  good.add_frame(0x0F0F);
-  good.add_frame(0x0F0F);
+  for (uint32_t i = 0; i < kOnlineFrames + 1; ++i) good.add_frame(0x0F0F);
   feed(*rx, {good});
   TEST_ASSERT_TRUE(rx->online(0));
 
@@ -212,20 +212,21 @@ void test_modtager_glitch_drops_only_that_frame() {
 void test_modtager_offline_and_reconnect() {
   auto rx = std::make_unique<Modtager>();
   Wave w;
-  w.add_frame(0x1111);
-  w.add_frame(0x1111);
+  for (uint32_t i = 0; i < kOnlineFrames + 1; ++i) w.add_frame(0x1111);
   feed(*rx, {w});
   TEST_ASSERT_TRUE(rx->online(0));
 
   feed_idle(*rx, 250000);  // 250 ms uden frames (ledning faldet af)
   TEST_ASSERT_FALSE(rx->online(0));
 
-  // Efter udfald kræves igen to ens frames, og den gamle værdi vises ikke.
+  // Efter udfald kræves igen kOnlineFrames frames, og den gamle værdi vises ikke.
   Wave again;
-  again.add_frame(0x2222);
+  for (uint32_t i = 0; i + 1 < kOnlineFrames; ++i) again.add_frame(0x2222);
   feed(*rx, {again});
   TEST_ASSERT_FALSE(rx->online(0));
-  feed(*rx, {again});
+  Wave en;
+  en.add_frame(0x2222);
+  feed(*rx, {en});
   TEST_ASSERT_TRUE(rx->online(0));
   TEST_ASSERT_EQUAL_HEX16(0x2222, rx->state(0));
 }
@@ -242,7 +243,7 @@ void test_modtager_inverted_input() {
   auto rx = std::make_unique<Modtager>();
   rx->set_inverted(true);
   Wave w;
-  for (int i = 0; i < 2; ++i) w.add_frame(0xC3C3);
+  for (uint32_t i = 0; i < kOnlineFrames + 1; ++i) w.add_frame(0xC3C3);
   w.add(1000, 0);
   // Vend signalet, som en optokobler ville.
   for (auto &s : w.segs) s.level ^= 1;
@@ -255,7 +256,7 @@ void test_modtager_lines_are_independent() {
   // Linje 0 sender gyldige frames, linje 1 sender støj, linje 2 er død.
   auto rx = std::make_unique<Modtager>();
   Wave ok, noise;
-  for (int i = 0; i < 3; ++i) ok.add_frame(0xBEEF);
+  for (uint32_t i = 0; i < kOnlineFrames + 1; ++i) ok.add_frame(0xBEEF);
   std::mt19937 rng(7);
   while (noise.total_ns < ok.total_ns) noise.add(20 + rng() % 400, rng() & 1);
   feed(*rx, {ok, noise, Wave{}});
@@ -270,7 +271,7 @@ void test_modtager_16bit_uden_paritet() {
   for (double scale : {0.9, 1.0, 1.1}) {
     auto rx = std::make_unique<Modtager>();
     Wave w;
-    for (int i = 0; i < 4; ++i) w.add_frame16(0x0001, scale);
+    for (int i = 0; i < 12; ++i) w.add_frame16(0x0001, scale);
     w.add(4900 * scale, 1);  // næste startpuls afslutter sidste frame,
     w.add(312 * scale, 0);   // når den slutter
     feed(*rx, {w});
@@ -278,18 +279,34 @@ void test_modtager_16bit_uden_paritet() {
     TEST_ASSERT_EQUAL_HEX16(0x0001, rx->state(0));
     TEST_ASSERT_EQUAL_UINT32(0, rx->stats(0).framing_errors);
     TEST_ASSERT_EQUAL_UINT32(0, rx->stats(0).parity_errors);
-    TEST_ASSERT_EQUAL_UINT32(4, rx->stats(0).frames_16bit);
+    TEST_ASSERT_EQUAL_UINT32(12, rx->stats(0).frames_16bit);
   }
   // Skift mellem værdier, også med indgang 16 aktiv.
   auto rx = std::make_unique<Modtager>();
   Wave w;
-  for (int i = 0; i < 3; ++i) w.add_frame16(0x8000);
+  for (int i = 0; i < 12; ++i) w.add_frame16(0x8000);
   for (int i = 0; i < 3; ++i) w.add_frame16(0x0000);
   w.add(4900, 1);
   w.add(312, 0);
   feed(*rx, {w});
   TEST_ASSERT_TRUE(rx->online(0));
   TEST_ASSERT_EQUAL_HEX16(0x0000, rx->state(0));
+}
+
+// Støj på et ubenyttet ben kan af og til ligne en gyldig frame. Selv to-tre
+// ens "frames" med for lang afstand må aldrig gøre modulet online.
+void test_modtager_spredt_stoej_bliver_ikke_online() {
+  auto rx = std::make_unique<Modtager>();
+  for (int runde = 0; runde < 20; ++runde) {
+    Wave w;
+    for (uint32_t i = 0; i + 1 < kOnlineFrames; ++i) w.add_frame16(0x0000);
+    w.add(4900, 1);
+    w.add(312, 0);
+    w.add(80000, 0);  // 80 ms stille: tællingen starter forfra
+    feed(*rx, {w});
+    TEST_ASSERT_FALSE(rx->online(0));
+  }
+  TEST_ASSERT_TRUE(rx->stats(0).frames_ok >= 20 * (kOnlineFrames - 1));
 }
 
 // Afspiller logic analyzer-optagelserne af et rigtigt inputmodul (1 sekund hver).
@@ -334,5 +351,6 @@ int main() {
   RUN_TEST(test_modtager_lines_are_independent);
   RUN_TEST(test_modtager_16bit_uden_paritet);
   RUN_TEST(test_modtager_rigtig_optagelse);
+  RUN_TEST(test_modtager_spredt_stoej_bliver_ikke_online);
   return UNITY_END();
 }

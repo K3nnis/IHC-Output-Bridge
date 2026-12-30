@@ -5,8 +5,9 @@
 // lange høje startpuls følger direkte efter sidste bit (målt med logic
 // analyzer). Frames med 17 bit (16 data + paritet) godtages også.
 // Hver linje har sin egen tilstandsmaskine, der måler pulslængder og
-// samler frames. En ny tilstand accepteres først, når to frames i træk
-// er ens. Det beskytter mod enkeltfejl på ledningen.
+// samler frames. En linje er først online efter kOnlineFrames gyldige
+// frames i træk, og en ny tilstand accepteres først, når to frames i træk
+// er ens. Det beskytter mod støj og enkeltfejl på ledningen.
 #pragma once
 
 #include <atomic>
@@ -91,6 +92,7 @@ class Modtager {
     uint32_t shift = 0;
     bool have_last = false;
     uint16_t last_data = 0;
+    uint8_t streak = 0;  // gyldige frames i træk
 
     // Delt med tasks.
     std::atomic<uint32_t> stable{0};

@@ -612,7 +612,7 @@ function opdaterOversigt() {
   $$('.indmodul').forEach(s => {
     const mod = S.io.indgange[s.dataset.im - 1];
     s.classList.toggle('offline', !mod.online);
-    const c = s.querySelector('.chip'); c.className = 'chip ' + (mod.online ? 'ok' : 'fejl'); c.textContent = mod.online ? 'Sender' : 'Intet signal';
+    const c = s.querySelector('.chip'); c.className = 'chip ' + (mod.online ? 'ok' : 'fejl'); c.textContent = mod.online ? 'Tilsluttet' : 'Ikke tilsluttet';
     s.querySelectorAll('li').forEach(li => {
       const kan = mod.kanaler[li.dataset.ik - 1];
       if (kan.type === 'temperatur') return tegnTemperatur(li.querySelector('.temp'), kan.temperatur);
@@ -656,7 +656,7 @@ function visKanaler() {
       <div class="felt"><span>Outputmoduler</span><div class="modulvalg" id="mv-ud">${ud.map(m =>
         `<button type="button" aria-pressed="${m.aktiv}" data-m="${m.modul}">${m.modul}</button>`).join('')}</div></div>
       <div class="felt" style="margin-top:16px"><span>Inputmoduler</span><div class="modulvalg" id="mv-ind">${ind.map(m =>
-        `<button type="button" aria-pressed="${m.aktiv}" data-m="${m.modul}" title="${m.online ? 'Sender' : 'Intet signal'}">${m.modul}${m.online ? '<span class="online"></span>' : ''}</button>`).join('')}</div></div>
+        `<button type="button" aria-pressed="${m.aktiv}" data-m="${m.modul}" title="${m.online ? 'Tilsluttet' : 'Ikke tilsluttet'}">${m.modul}${m.online ? '<span class="online"></span>' : ''}</button>`).join('')}</div></div>
       <div class="handlinger"><button class="knap fyldt" id="mv-gem">Gem moduler</button><span class="besked" id="mv-besked"></span></div>
     </div>
     <div class="panel"><h2>Navne og typer</h2>
@@ -978,9 +978,8 @@ function visDiagnose() {
   $('#indhold').innerHTML = `
     <div class="panel"><h2>Enhed</h2><dl class="tal" id="d-tal"></dl></div>
     <div class="panel"><h2>Inputmoduler på bussen</h2>
-      <p class="forkl">Tal siden opstart. Pulsfejl og paritetsfejl bør være 0 eller tæt på. Paritetskolonnerne viser,
-        hvilken paritetsregel modulerne følger: den, der vokser sammen med "Gyldige".</p>
-      <div style="overflow-x:auto"><table id="d-bus"></table></div><p class="besked" id="d-paritet"></p></div>
+      <p class="forkl">Tal siden opstart. Et modul sender ca. 66 frames i sekundet. Fejl bør være 0 eller tæt på.</p>
+      <div style="overflow-x:auto"><table id="d-bus"></table></div></div>
     <div class="panel" id="d-temp-panel" hidden><h2>Temperaturfølere</h2>
       <p class="forkl">En føler sender en måling ca. hvert 5. sekund. Enkelte fejl er normale, f.eks. ved opstart.</p>
       <div style="overflow-x:auto"><table id="d-temp"></table></div></div>
@@ -999,27 +998,20 @@ function tegnDiagnoseTal() {
     ['Fri PSRAM', kb(s.system.fri_psram)], ['Frames sendt', s.bus.frames_sendt.toLocaleString('da-DK')],
     ['Længste interrupt', s.bus.max_isr_us + ' µs'], ['Enheds-ID', s.system.enheds_id], ['MQTT-beskeder', `${s.mqtt.sendt.toLocaleString('da-DK')} ud, ${s.mqtt.modtaget.toLocaleString('da-DK')} ind`]];
   $('#d-tal').innerHTML = tal.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
-  const mods = s.bus.inputmoduler.filter(m => m.frames_ok || m.pulsfejl || m.paritetsfejl || m.online);
-  $('#d-bus').innerHTML = `<thead><tr><th>Modul</th><th>Status</th><th>Gyldige</th><th>Paritet 16 bit</th><th>Paritet bit 1-8</th><th>Paritetsfejl</th><th>Pulsfejl</th></tr></thead><tbody>${
-    mods.length ? mods.map(m => `<tr><td>${m.modul}</td><td><span class="chip ${m.online ? 'ok' : 'fejl'}">${m.online ? 'Sender' : 'Intet signal'}</span></td>
-      ${[m.frames_ok, m.paritet16, m.paritet8, m.paritetsfejl, m.pulsfejl].map(v => `<td>${v.toLocaleString('da-DK')}</td>`).join('')}</tr>`).join('')
-    : '<tr><td colspan="7" class="tom">Der er ikke modtaget noget fra inputmoduler endnu.</td></tr>'}</tbody>`;
+  // Vis valgte moduler og moduler, der er tilsluttet lige nu.
+  const valgt = m => (S.io?.indgange || []).some(i => i.modul === m.modul && i.aktiv);
+  const mods = s.bus.inputmoduler.filter(m => m.online || valgt(m));
+  $('#d-bus').innerHTML = `<thead><tr><th>Modul</th><th>Status</th><th>Gyldige frames</th><th>Fejl</th></tr></thead><tbody>${
+    mods.length ? mods.map(m => `<tr><td>${m.modul}</td><td><span class="chip ${m.online ? 'ok' : 'fejl'}">${m.online ? 'Tilsluttet' : 'Ikke tilsluttet'}</span></td>
+      ${[m.frames_ok, m.pulsfejl + m.paritetsfejl].map(v => `<td>${v.toLocaleString('da-DK')}</td>`).join('')}</tr>`).join('')
+    : '<tr><td colspan="4" class="tom">Ingen inputmoduler er tilsluttet.</td></tr>'}</tbody>`;
   const tf = s.bus.temperaturfoelere || [];
   $('#d-temp-panel').hidden = !tf.length;
   $('#d-temp').innerHTML = `<thead><tr><th>Indgang</th><th>Navn</th><th>Status</th><th>Gyldige</th><th>Fejl</th><th>Seneste måling</th></tr></thead><tbody>${
     tf.map(f => `<tr><td>${f.modul}.${f.kanal}</td><td>${esc(indNavn(f.modul, f.kanal))}</td>
-      <td><span class="chip ${f.online ? 'ok' : 'fejl'}">${f.online ? 'Sender' : 'Ingen måling'}</span></td>
+      <td><span class="chip ${f.online ? 'ok' : 'fejl'}">${f.online ? 'Måler' : 'Ingen måling'}</span></td>
       <td>${f.gyldige.toLocaleString('da-DK')}</td><td>${f.fejl.toLocaleString('da-DK')}</td>
       <td>${f.alder_s === undefined ? '–' : f.alder_s < 60 ? f.alder_s + ' s siden' : varighed(f.alder_s) + ' siden'}</td></tr>`).join('')}</tbody>`;
-  const sum = mods.reduce((a, m) => [a[0] + m.frames_ok, a[1] + m.paritet16, a[2] + m.paritet8], [0, 0, 0]);
-  let t = '';
-  if (mods.some(m => m.uden_paritet)) t = 'Modulerne sender 16 bit uden paritetsbit. Fejl fanges ved, at to frames i træk skal være ens.';
-  else if (sum[0] > 200) {
-    if (sum[1] === sum[0] && sum[2] < sum[0]) t = 'Modulerne bruger paritet over alle 16 bit.';
-    else if (sum[2] === sum[0] && sum[1] < sum[0]) t = 'Modulerne bruger paritet over bit 1-8.';
-    else if (sum[1] === sum[0] && sum[2] === sum[0]) t = 'Kan ikke afgøres endnu: tryk på en indgang i området 9-16.';
-  }
-  besked('#d-paritet', t, 'ok');
 }
 
 async function hentLog() {
