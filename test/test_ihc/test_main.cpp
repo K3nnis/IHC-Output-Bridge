@@ -264,6 +264,33 @@ void test_modtager_lines_are_independent() {
   TEST_ASSERT_FALSE(rx->online(2));
 }
 
+// Bølgeform som målt på et rigtigt inputmodul: 16 bit, ingen paritet, ingen pause.
+void test_modtager_16bit_uden_paritet() {
+  for (double scale : {0.9, 1.0, 1.1}) {
+    auto rx = std::make_unique<Modtager>();
+    Wave w;
+    for (int i = 0; i < 4; ++i) w.add_frame16(0x0001, scale);
+    w.add(4900 * scale, 1);  // næste startpuls afslutter sidste frame,
+    w.add(312 * scale, 0);   // når den slutter
+    feed(*rx, {w});
+    TEST_ASSERT_TRUE_MESSAGE(rx->online(0), "16-bit-modul skal være online");
+    TEST_ASSERT_EQUAL_HEX16(0x0001, rx->state(0));
+    TEST_ASSERT_EQUAL_UINT32(0, rx->stats(0).framing_errors);
+    TEST_ASSERT_EQUAL_UINT32(0, rx->stats(0).parity_errors);
+    TEST_ASSERT_EQUAL_UINT32(4, rx->stats(0).frames_16bit);
+  }
+  // Skift mellem værdier, også med indgang 16 aktiv.
+  auto rx = std::make_unique<Modtager>();
+  Wave w;
+  for (int i = 0; i < 3; ++i) w.add_frame16(0x8000);
+  for (int i = 0; i < 3; ++i) w.add_frame16(0x0000);
+  w.add(4900, 1);
+  w.add(312, 0);
+  feed(*rx, {w});
+  TEST_ASSERT_TRUE(rx->online(0));
+  TEST_ASSERT_EQUAL_HEX16(0x0000, rx->state(0));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parity);
@@ -280,5 +307,6 @@ int main() {
   RUN_TEST(test_modtager_stuck_high_line);
   RUN_TEST(test_modtager_inverted_input);
   RUN_TEST(test_modtager_lines_are_independent);
+  RUN_TEST(test_modtager_16bit_uden_paritet);
   return UNITY_END();
 }

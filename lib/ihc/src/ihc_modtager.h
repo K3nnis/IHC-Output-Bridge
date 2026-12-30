@@ -1,6 +1,9 @@
 // Modtager: modtager IHC-frames fra op til 8 inputmoduler på én gang.
 //
 // sample() kaldes hvert 39 µs med niveauet på alle linjer (bit n = linje n).
+// Inputmodulerne sender 16 databit uden paritetsbit og uden lav pause: den
+// lange høje startpuls følger direkte efter sidste bit (målt med logic
+// analyzer). Frames med 17 bit (16 data + paritet) godtages også.
 // Hver linje har sin egen tilstandsmaskine, der måler pulslængder og
 // samler frames. En ny tilstand accepteres først, når to frames i træk
 // er ens. Det beskytter mod enkeltfejl på ledningen.
@@ -29,6 +32,7 @@ struct ModtagerStats {
   uint32_t parity8_match;    // frames hvor paritet over bit 1-8 passer
   uint32_t parity_errors;    // afviste frames pga. paritet
   uint32_t framing_errors;   // pulser med ugyldig længde
+  uint32_t frames_16bit;     // frames med 16 bit og ingen paritetsbit
 };
 
 class Modtager {
@@ -96,11 +100,12 @@ class Modtager {
     std::atomic<uint32_t> parity8_match{0};
     std::atomic<uint32_t> parity_errors{0};
     std::atomic<uint32_t> framing_errors{0};
+    std::atomic<uint32_t> frames_16bit{0};
   };
 
   void end_of_high(Line &l, uint16_t run);
   void end_of_low(Line &l, uint16_t run);
-  void finish_frame(Line &l);
+  void finish_frame(Line &l, bool med_paritet);
 
   Line lines_[kMaxLines];
   ChangeHandler handler_ = nullptr;

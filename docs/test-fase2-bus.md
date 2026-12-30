@@ -65,12 +65,25 @@ outputmodul og modtager korrekt fra inputmodulerne.
 3. Tryk på tryk/kontakter. Hver ændring logges, f.eks. `Input 1.5: ON`.
 4. Hvert 10. sekund skrives en statuslinje pr. inputmodul:
    ```
-   Inputmodul 1: online, tilstand 0x0010, ok 523, paritet16 523, paritet8 61, paritetsfejl 0, pulsfejl 0
+   Inputmodul 1: online, tilstand 0x0001, ok 523, paritet16 0, paritet8 0, paritetsfejl 0, pulsfejl 0, uden paritet 523
    ```
-   **Vigtigt:** Tryk på nogle indgange i området **9-16**, og se, om det er
-   `paritet16` eller `paritet8`, der følger med `ok`. Det afgør, hvilken
-   paritetsregel inputmodulerne bruger. Meld tallene tilbage.
+   `uden paritet` følger `ok`, fordi inputmodulerne sender 16 bit uden
+   paritetsbit (se nedenfor).
 5. `pulsfejl` og `paritetsfejl` bør være 0 eller meget tæt på 0.
+
+### Sådan sender inputmodulerne (målt)
+
+Målt med logic analyzer på et rigtigt inputmodul:
+
+- En frame cirka hvert 15. ms.
+- Hver frame: høj startpuls på ca. 4,9 ms, derefter 16 databit. Der er
+  ingen lav pause og ingen paritetsbit.
+- Hver bit varer 4 tick (ca. 0,62 ms): lav i 2 tick, høj i 1 tick (indgang
+  aktiv) eller 2 tick (indgang ikke aktiv), og resten af bitten lav.
+- Bit 1 sendes først og er indgang 1.
+
+Uden paritetsbit beskytter firmwaren sig ved at kræve to ens frames i træk,
+før en ny tilstand godtages.
 
 ## Det skal meldes tilbage
 

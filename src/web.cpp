@@ -403,6 +403,7 @@ esp_err_t api_status(httpd_req_t *req) {
     cJSON_AddNumberToObject(o, "paritet8", s.parity8_match);
     cJSON_AddNumberToObject(o, "paritetsfejl", s.parity_errors);
     cJSON_AddNumberToObject(o, "pulsfejl", s.framing_errors);
+    cJSON_AddNumberToObject(o, "uden_paritet", s.frames_16bit);
     cJSON_AddItemToArray(mods, o);
   }
   cJSON *foelere = cJSON_AddArrayToObject(bus, "temperaturfoelere");

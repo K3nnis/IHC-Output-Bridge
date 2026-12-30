@@ -48,6 +48,22 @@ struct Wave {
   }
   void add_frame(uint16_t data, double scale = 1.0) { add_frame_parity(data, parity_bit(data), scale); }
 
+  // Én frame som de målte inputmoduler sender den: lang høj startpuls
+  // (ca. 4,9 ms), derefter 16 databit uden paritetsbit og uden lav pause.
+  void add_frame16(uint16_t data, double scale = 1.0) {
+    add(4900 * scale, 1);  // startpuls
+    for (uint32_t b = 0; b < 16; ++b) {
+      add(312 * scale, 0);
+      if (data & (1u << b)) {
+        add(156 * scale, 1);
+        add(156 * scale, 0);
+      } else {
+        add(312 * scale, 1);
+      }
+    }
+    add(312 * scale, 0);
+  }
+
   uint8_t level_at(uint64_t t_ns) const {
     auto it = std::upper_bound(segs.begin(), segs.end(), t_ns,
                                [](uint64_t t, const Seg &s) { return t < s.end_ns; });

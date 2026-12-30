@@ -1013,7 +1013,8 @@ function tegnDiagnoseTal() {
       <td>${f.alder_s === undefined ? '–' : f.alder_s < 60 ? f.alder_s + ' s siden' : varighed(f.alder_s) + ' siden'}</td></tr>`).join('')}</tbody>`;
   const sum = mods.reduce((a, m) => [a[0] + m.frames_ok, a[1] + m.paritet16, a[2] + m.paritet8], [0, 0, 0]);
   let t = '';
-  if (sum[0] > 200) {
+  if (mods.some(m => m.uden_paritet)) t = 'Modulerne sender 16 bit uden paritetsbit. Fejl fanges ved, at to frames i træk skal være ens.';
+  else if (sum[0] > 200) {
     if (sum[1] === sum[0] && sum[2] < sum[0]) t = 'Modulerne bruger paritet over alle 16 bit.';
     else if (sum[2] === sum[0] && sum[1] < sum[0]) t = 'Modulerne bruger paritet over bit 1-8.';
     else if (sum[1] === sum[0] && sum[2] === sum[0]) t = 'Kan ikke afgøres endnu: tryk på en indgang i området 9-16.';

@@ -100,9 +100,9 @@ void log_status() {
     if (s.frames_ok == 0 && s.framing_errors == 0 && s.parity_errors == 0) continue;
     ESP_LOGI(TAG,
              "  Inputmodul %u: %s, tilstand 0x%04X, ok %" PRIu32 ", paritet16 %" PRIu32 ", paritet8 %" PRIu32
-             ", paritetsfejl %" PRIu32 ", pulsfejl %" PRIu32,
+             ", paritetsfejl %" PRIu32 ", pulsfejl %" PRIu32 ", uden paritet %" PRIu32,
              (unsigned)(m + 1), rx.online(m) ? "online" : "offline", rx.state(m), s.frames_ok, s.parity16_match,
-             s.parity8_match, s.parity_errors, s.framing_errors);
+             s.parity8_match, s.parity_errors, s.framing_errors, s.frames_16bit);
   }
 }
 

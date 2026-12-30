@@ -34,6 +34,8 @@ IHC_IRAM void Modtager::sample(uint8_t levels) {
 
 IHC_IRAM void Modtager::end_of_high(Line &l, uint16_t run) {
   if (run >= kStartMinSamples && run <= kStartMaxSamples) {
+    // En startpuls lige efter 16 bit afslutter en frame uden paritetsbit.
+    if (l.in_frame && l.bit_index == kDataBits) finish_frame(l, false);
     l.in_frame = true;
     l.bit_index = 0;
     l.shift = 0;
@@ -51,7 +53,7 @@ IHC_IRAM void Modtager::end_of_high(Line &l, uint16_t run) {
 
   if (++l.bit_index >= kFrameBits) {
     l.in_frame = false;
-    finish_frame(l);
+    finish_frame(l, true);
   }
 }
 
@@ -62,23 +64,28 @@ IHC_IRAM void Modtager::end_of_low(Line &l, uint16_t run) {
   }
 }
 
-IHC_IRAM void Modtager::finish_frame(Line &l) {
+IHC_IRAM void Modtager::finish_frame(Line &l, bool med_paritet) {
   const uint32_t data = l.shift & 0xFFFFu;
-  const uint32_t rx_parity = (l.shift >> kDataBits) & 1u;
-  const bool ok16 = parity_bit(data) == rx_parity;
-  const bool ok8 = parity_bit(data & 0xFFu) == rx_parity;
-  if (ok16) bump(l.parity16_match);
-  if (ok8) bump(l.parity8_match);
+  if (med_paritet) {
+    const uint32_t rx_parity = (l.shift >> kDataBits) & 1u;
+    const bool ok16 = parity_bit(data) == rx_parity;
+    const bool ok8 = parity_bit(data & 0xFFu) == rx_parity;
+    if (ok16) bump(l.parity16_match);
+    if (ok8) bump(l.parity8_match);
 
-  // (if-kæde frem for switch: en switch kan blive til en opslagstabel i flash)
-  const auto mode = static_cast<ParityMode>(parity_mode_.load(std::memory_order_relaxed));
-  bool accept = ok16 || ok8;
-  if (mode == ParityMode::kAll16) accept = ok16;
-  else if (mode == ParityMode::kLow8) accept = ok8;
-  else if (mode == ParityMode::kIgnore) accept = true;
-  if (!accept) {
-    bump(l.parity_errors);
-    return;
+    // (if-kæde frem for switch: en switch kan blive til en opslagstabel i flash)
+    const auto mode = static_cast<ParityMode>(parity_mode_.load(std::memory_order_relaxed));
+    bool accept = ok16 || ok8;
+    if (mode == ParityMode::kAll16) accept = ok16;
+    else if (mode == ParityMode::kLow8) accept = ok8;
+    else if (mode == ParityMode::kIgnore) accept = true;
+    if (!accept) {
+      bump(l.parity_errors);
+      return;
+    }
+  } else {
+    // Uden paritetsbit beskytter kravet om to ens frames i træk mod fejl.
+    bump(l.frames_16bit);
   }
   bump(l.frames_ok);
   if (frame_handler_) frame_handler_(frame_ctx_, static_cast<uint32_t>(&l - lines_), static_cast<uint16_t>(data));
@@ -127,6 +134,7 @@ ModtagerStats Modtager::stats(uint32_t line) const {
   s.parity8_match = l.parity8_match.load(std::memory_order_relaxed);
   s.parity_errors = l.parity_errors.load(std::memory_order_relaxed);
   s.framing_errors = l.framing_errors.load(std::memory_order_relaxed);
+  s.frames_16bit = l.frames_16bit.load(std::memory_order_relaxed);
   return s;
 }
 
